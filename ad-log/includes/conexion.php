@@ -2,7 +2,7 @@
 $host = 'srv761.hstgr.io';
 $db   = 'u438998469_immersive';
 $user = 'u438998469_oliver';
-$pass = '*c*NxAs22';
+$pass = 'c*NxAs22';
 $charset = "utf8mb4";
 
 $dsn = "mysql:host=$host;port=3306;dbname=$db;charset=$charset";
