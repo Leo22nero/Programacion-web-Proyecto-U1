@@ -1,4 +1,9 @@
 <?php
+session_set_cookie_params([
+    "httponly" => true,
+    "samesite" => "Lax",
+    "secure"   => !empty($_SERVER["HTTPS"]),
+]);
 session_start();
 
 $_SESSION = [];
@@ -9,6 +14,5 @@ if (ini_get("session.use_cookies")) {
 }
 
 session_destroy();
-
 header("Location: index.php");
 exit;
