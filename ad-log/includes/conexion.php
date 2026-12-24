@@ -1,5 +1,5 @@
 <?php
-$host = 'localhost';
+$host = 'srv761.hstgr.io';
 $db   = 'u438998469_immersive';
 $user = 'u438998469_oliver';
 $pass = 'c*NxAs22';
