@@ -60,9 +60,8 @@ async function cargarCorreos() {
 
 function abrir(c) {
     actual = c;
-    $("detailMeta").replaceChildren(el("div", "Asunto: " + c.asunto), el("div", "De: " + c.de), el("div", "Responder a: " + c.responder), el("div", "Fecha: " + c.fecha));
+    $("detailMeta").replaceChildren(el("div", "Asunto: " + c.asunto), el("div", "De: " + c.de), el("div", "Fecha: " + c.fecha));
     $("detailMessage").textContent = c.mensaje;
-    $("btnReplyMail").href = "mailto:" + encodeURIComponent(c.responder).replace("%40", "@") + "?subject=" + encodeURIComponent("Re: " + c.asunto);
     ver("correo-detalle");
 }
 
@@ -140,18 +139,6 @@ $("btnToggleMenu").onclick = () => menu(!$("sidebar").classList.contains("is-ope
 $("sidebarBackdrop").onclick = () => menu(false);
 $("btnVolverCorreos").onclick = () => ver("correos");
 $("btnExportPdf").onclick = () => window.print();
-$("btnDeleteMail").onclick = () => {
-    $("confirmModalText").textContent = "¿Eliminar este correo? También se borrará del buzón.";
-    $("confirmModal").hidden = false;
-};
-$("btnConfirmAction").onclick = async () => {
-    const datos = new FormData();
-    datos.append("uid", actual.uid);
-    await api("eliminar", datos);
-    $("confirmModal").hidden = true;
-    ver("correos");
-    cargarCorreos();
-};
 $("packageForm").onsubmit = async (e) => {
     e.preventDefault();
     const datos = new FormData();

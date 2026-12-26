@@ -1,0 +1,129 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . "/includes/auth.php";
+$config = require __DIR__ . "/includes/config_panel.php";
+$token = $_SESSION["csrf_token"] ?? "";
+session_write_close();
+
+function responder(array $datos, int $codigo = 200): void {
+    http_response_code($codigo);
+    header("Content-Type: application/json; charset=utf-8");
+    echo json_encode($datos, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+
+function leer(string $nombre, array $base): array {
+    $ruta = __DIR__ . "/data/$nombre.json";
+    return is_file($ruta) ? (json_decode(file_get_contents($ruta), true) ?: $base) : $base;
+}
+
+function cabecera(string $texto): string {
+    return (string) iconv_mime_decode($texto, ICONV_MIME_DECODE_CONTINUE_ON_ERROR, "UTF-8");
+}
+
+function cuerpo($imap, int $uid, object $parte, string $num = ""): array {
+    if (!empty($parte->parts)) {
+        $html = ["", false];
+        foreach ($parte->parts as $i => $hija) {
+            $r = cuerpo($imap, $uid, $hija, ltrim("$num." . ($i + 1), "."));
+            if ($r[0] !== "" && !$r[1]) return $r;
+            if ($r[0] !== "") $html = $r;
+        }
+        return $html;
+    }
+    if ($parte->type !== 0 || ($parte->disposition ?? "") === "attachment") return ["", false];
+    $texto = imap_fetchbody($imap, $uid, $num ?: "1", FT_UID | FT_PEEK);
+    if ($parte->encoding === 3) $texto = base64_decode($texto);
+    if ($parte->encoding === 4) $texto = quoted_printable_decode($texto);
+    foreach ($parte->parameters ?? [] as $p) {
+        if (strtolower($p->attribute) === "charset" && strtoupper($p->value) !== "UTF-8") {
+            $texto = @iconv($p->value, "UTF-8//IGNORE", $texto) ?: $texto;
+        }
+    }
+    $esHtml = strtoupper($parte->subtype) === "HTML";
+    if ($esHtml) {
+        $texto = preg_replace(['#<(style|script)[^>]*>.*?</\1>#is', '#<br\s*/?>|</(p|div|tr|h\d|li)>#i'], ["", "\n"], $texto);
+        $texto = html_entity_decode(strip_tags($texto), ENT_QUOTES, "UTF-8");
+    }
+    return [trim($texto), $esHtml];
+}
+
+function buzon(array $config) {
+    if (!function_exists("imap_open")) responder(["error" => "Activa la extensión IMAP de PHP en Hostinger."], 500);
+    $imap = @imap_open($config["buzon"], $config["correo"], $config["clave"]);
+    if (!$imap) responder(["error" => "No se pudo abrir el correo."], 500);
+    return $imap;
+}
+
+$accion = $_GET["accion"] ?? "";
+if ($_SERVER["REQUEST_METHOD"] === "POST" && !hash_equals($token, $_SERVER["HTTP_X_CSRF"] ?? "")) {
+    responder(["error" => "Sesión vencida. Recarga la página."], 403);
+}
+$post = $_SERVER["REQUEST_METHOD"] === "POST";
+
+if ($accion === "correos") {
+    $imap = buzon($config);
+    $uids = imap_sort($imap, SORTDATE, true, SE_UID) ?: [];
+    $lista = [];
+    foreach (array_slice($uids, 0, 30) as $uid) {
+        $h = imap_rfc822_parse_headers(imap_fetchheader($imap, $uid, FT_UID));
+        $lista[] = [
+            "uid" => $uid,
+            "asunto" => cabecera($h->subject ?? "(Sin asunto)"),
+            "de" => cabecera($h->fromaddress ?? ""),
+            "fecha" => date("d/m/Y H:i", strtotime($h->date ?? "now") ?: time()),
+            "mensaje" => cuerpo($imap, $uid, imap_fetchstructure($imap, $uid, FT_UID))[0],
+        ];
+    }
+    responder(["correos" => $lista, "total" => count($uids)]);
+}
+
+$base = [];
+foreach ([1, 2, 3] as $i) {
+    $base[] = ["id" => $i, "nombre" => "Paquete $i", "precio" => 0, "moneda" => "MXN", "descripcion" => "Descripción del paquete"];
+}
+
+if ($accion === "paquetes") responder(["paquetes" => leer("paquetes", $base)]);
+
+if ($accion === "guardar" && $post) {
+    $paquetes = leer("paquetes", $base);
+    foreach ($paquetes as &$p) {
+        if ($p["id"] === (int) ($_POST["id"] ?? 0)) {
+            $p["nombre"] = mb_substr(trim($_POST["nombre"] ?? ""), 0, 80);
+            $p["precio"] = max(0, (float) ($_POST["precio"] ?? 0));
+            $p["moneda"] = ($_POST["moneda"] ?? "") === "USD" ? "USD" : "MXN";
+            $p["descripcion"] = mb_substr(trim($_POST["descripcion"] ?? ""), 0, 2000);
+        }
+    }
+    unset($p);
+    if (file_put_contents(__DIR__ . "/data/paquetes.json", json_encode($paquetes, JSON_UNESCAPED_UNICODE), LOCK_EX) === false) {
+        responder(["error" => "No se pudo guardar."], 500);
+    }
+    responder(["paquetes" => $paquetes]);
+}
+
+if ($accion === "visitas") responder(["dias" => (object) leer("visitas", [])]);
+
+if ($accion === "portadas") {
+    $lista = [];
+    foreach ($config["portadas"] as $nombre => $ruta) {
+        $real = __DIR__ . "/../" . $ruta;
+        $lista[] = ["nombre" => $nombre, "url" => is_file($real) ? "../$ruta?v=" . filemtime($real) : ""];
+    }
+    responder(["portadas" => $lista]);
+}
+
+if ($accion === "portada" && $post) {
+    $ruta = $config["portadas"][$_POST["nombre"] ?? ""] ?? null;
+    $foto = $_FILES["foto"] ?? null;
+    if (!$ruta || !$foto || $foto["error"] !== UPLOAD_ERR_OK || $foto["size"] > 5 * 1024 * 1024) {
+        responder(["error" => "Elige una imagen de menos de 5 MB."], 400);
+    }
+    $tipos = ["jpg" => "image/jpeg", "jpeg" => "image/jpeg", "png" => "image/png", "webp" => "image/webp"];
+    $esperado = $tipos[strtolower(pathinfo($ruta, PATHINFO_EXTENSION))] ?? "";
+    if (mime_content_type($foto["tmp_name"]) !== $esperado) responder(["error" => "La imagen debe tener el mismo formato que la actual."], 400);
+    if (!move_uploaded_file($foto["tmp_name"], __DIR__ . "/../" . $ruta)) responder(["error" => "No se pudo subir."], 500);
+    responder(["ok" => true]);
+}
+
+responder(["error" => "Acción no válida."], 404);
