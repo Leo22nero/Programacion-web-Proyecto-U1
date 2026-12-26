@@ -78,6 +78,13 @@ if ($accion === "correos") {
     responder(["correos" => $lista, "total" => count($uids)]);
 }
 
+if ($accion === "eliminar" && $post) {
+    $imap = buzon($config);
+    imap_delete($imap, (string) (int) ($_POST["uid"] ?? 0), FT_UID);
+    imap_close($imap, CL_EXPUNGE);
+    responder(["ok" => true]);
+}
+
 $base = [];
 foreach ([1, 2, 3] as $i) {
     $base[] = ["id" => $i, "nombre" => "Paquete $i", "precio" => 0, "moneda" => "MXN", "descripcion" => "Descripción del paquete"];

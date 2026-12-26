@@ -103,6 +103,7 @@ $hpanelUrl = "https://hpanel.hostinger.com";
 
                     <div class="detail-actions no-print">
                         <button type="button" class="btn btn-secondary" id="btnVolverCorreos">Volver</button>
+                        <button type="button" class="btn btn-secondary" id="btnDeleteMail">Eliminar</button>
                     </div>
                 </div>
             </section>
@@ -199,6 +200,17 @@ $hpanelUrl = "https://hpanel.hostinger.com";
             </form>
         </div>
     </div>
+    
+    <div class="modal no-print" id="confirmModal" hidden role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="confirmModal"></div>
+    <div class="modal-box modal-box-sm">
+        <p id="confirmModalText">¿Eliminar este correo?</p>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" data-close-modal="confirmModal">Cancelar</button>
+            <button type="button" class="btn" id="btnConfirmAction">Eliminar</button>
+        </div>
+    </div>
+</div>
 
     <input type="file" id="coverFileInput" accept="image/jpeg,image/png,image/webp" hidden>
 
