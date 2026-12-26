@@ -64,6 +64,7 @@ $post = $_SERVER["REQUEST_METHOD"] === "POST";
 if ($accion === "correos") {
     $imap = buzon($config);
     $uids = imap_sort($imap, SORTDATE, true, SE_UID) ?: [];
+    $uids = array_values(array_diff($uids, leer("ocultos", [])));
     $lista = [];
     foreach (array_slice($uids, 0, 30) as $uid) {
         $h = imap_rfc822_parse_headers(imap_fetchheader($imap, $uid, FT_UID));
@@ -79,9 +80,12 @@ if ($accion === "correos") {
 }
 
 if ($accion === "eliminar" && $post) {
-    $imap = buzon($config);
-    imap_delete($imap, (string) (int) ($_POST["uid"] ?? 0), FT_UID);
-    imap_close($imap, CL_EXPUNGE);
+    $ocultos = leer("ocultos", []);
+    $ocultos[] = (int) ($_POST["uid"] ?? 0);
+    $ruta = __DIR__ . "/data/ocultos.json";
+    if (file_put_contents($ruta, json_encode(array_values(array_unique($ocultos))), LOCK_EX) === false) {
+        responder(["error" => "No se pudo ocultar el correo."], 500);
+    }
     responder(["ok" => true]);
 }
 

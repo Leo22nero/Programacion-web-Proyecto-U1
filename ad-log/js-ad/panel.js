@@ -139,6 +139,18 @@ $("btnToggleMenu").onclick = () => menu(!$("sidebar").classList.contains("is-ope
 $("sidebarBackdrop").onclick = () => menu(false);
 $("btnVolverCorreos").onclick = () => ver("correos");
 $("btnExportPdf").onclick = () => window.print();
+$("btnDeleteMail").onclick = () => {
+    $("confirmModalText").textContent = "¿Quitar este correo del panel? Seguirá en tu buzón.";
+    $("confirmModal").hidden = false;
+};
+$("btnConfirmAction").onclick = async () => {
+    const datos = new FormData();
+    datos.append("uid", actual.uid);
+    await api("eliminar", datos);
+    $("confirmModal").hidden = true;
+    ver("correos");
+    cargarCorreos();
+};
 $("packageForm").onsubmit = async (e) => {
     e.preventDefault();
     const datos = new FormData();
