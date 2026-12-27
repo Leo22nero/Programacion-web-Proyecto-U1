@@ -39,17 +39,22 @@ if (!filter_var($correo, FILTER_VALIDATE_EMAIL)) {
     responder(false, 'El correo electrónico no es válido.', 400);
 }
 
-$precios = [
-    'Basico' => 150,
-    'Estandar' => 250,
-    'Premium' => 450
-];
+$precios = ['Basico' => 150, 'Estandar' => 250, 'Premium' => 450];
+$nombres = ['Basico' => 'Básico', 'Estandar' => 'Estándar', 'Premium' => 'Premium'];
+$monedas = ['Basico' => 'MXN', 'Estandar' => 'MXN', 'Premium' => 'MXN'];
+$claves = [1 => 'Basico', 2 => 'Estandar', 3 => 'Premium'];
 
-$nombres = [
-    'Basico' => 'Básico',
-    'Estandar' => 'Estándar',
-    'Premium' => 'Premium'
-];
+$ruta = __DIR__ . '/../ad-log/data/paquetes.json';
+$guardados = is_file($ruta) ? json_decode(file_get_contents($ruta), true) : [];
+
+foreach ($guardados ?: [] as $p) {
+    $clave = $claves[$p['id']] ?? null;
+    if ($clave) {
+        $precios[$clave] = $p['precio'];
+        $nombres[$clave] = $p['nombre'];
+        $monedas[$clave] = $p['moneda'];
+    }
+}
 
 if (!isset($precios[$paquete])) {
     responder(false, 'El paquete seleccionado no es válido.', 400);
@@ -57,7 +62,10 @@ if (!isset($precios[$paquete])) {
 
 $precioPaquete = $precios[$paquete];
 $precioExtra = $fotosExtra ? 100 : 0;
-$total = $precioPaquete + $precioExtra;
+$moneda = $monedas[$paquete];
+$total = $moneda !== 'MXN' && $precioExtra
+    ? "$$precioPaquete $moneda + $$precioExtra MXN"
+    : '$' . ($precioPaquete + $precioExtra) . " $moneda";
 
 $fechaObjeto = DateTime::createFromFormat('!Y-m-d', $fecha);
 
@@ -98,9 +106,9 @@ try {
 
         <h3>Resumen de precios</h3>
 
-        <p><strong>Precio del paquete:</strong> $" . $precioPaquete . " MXN</p>
+        <p><strong>Precio del paquete:</strong> $" . $precioPaquete . " " . $moneda . "</p>
         <p><strong>Adicionales:</strong> $" . $precioExtra . " MXN</p>
-        <p><strong>Total estimado:</strong> $" . $total . " MXN</p>
+        <p><strong>Total estimado:</strong> " . $total . "</p>
 
         <h3>Comentarios del cliente</h3>
 
@@ -116,9 +124,9 @@ try {
         "Tipo de fotografía: $tipoFoto\n" .
         "Paquete: " . $nombres[$paquete] . "\n" .
         "Fotografías adicionales: " . ($fotosExtra ? 'Sí' : 'No') . "\n" .
-        "Precio del paquete: $" . $precioPaquete . " MXN\n" .
+        "Precio del paquete: $" . $precioPaquete . " " . $moneda . "\n" .
         "Adicionales: $" . $precioExtra . " MXN\n" .
-        "Total: $" . $total . " MXN\n" .
+        "Total: " . $total . "\n" .
         "Comentarios: $comentarios";
 
     $mail->send();

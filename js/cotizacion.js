@@ -10,18 +10,10 @@ const precioPaquete = document.getElementById("precioPaquete");
 const precioExtra = document.getElementById("precioExtra");
 const total = document.getElementById("total");
 
-const precios = {
-    Basico: 150,
-    Estandar: 250,
-    Premium: 450
-};
-
-const nombres = {
-    Basico: "Básico",
-    Estandar: "Estándar",
-    Premium: "Premium"
-};
-
+const precios = { Basico: 150, Estandar: 250, Premium: 450 };
+const nombres = { Basico: "Básico", Estandar: "Estándar", Premium: "Premium" };
+const monedas = { Basico: "MXN", Estandar: "MXN", Premium: "MXN" };
+const claves = { 1: "Basico", 2: "Estandar", 3: "Premium" };
 const precioFotografiasExtra = 100;
 
 if (paqueteURL && precios[paqueteURL]) {
@@ -29,24 +21,47 @@ if (paqueteURL && precios[paqueteURL]) {
 }
 
 function actualizarResumen() {
-
     const paquete = campoPaquete.value;
-
     const precio = precios[paquete] || 0;
+    const moneda = monedas[paquete] || "MXN";
     const extra = fotosExtra.checked ? precioFotografiasExtra : 0;
 
-    const cantidadTotal = precio + extra;
-
     resumenPaquete.textContent = nombres[paquete] || "No seleccionado";
-    precioPaquete.textContent = "$" + precio + " MXN";
-    precioExtra.textContent = "$" + extra + " MXN";
-    total.textContent = "$" + cantidadTotal + " MXN";
+    precioPaquete.textContent = `$${precio} ${moneda}`;
+    precioExtra.textContent = `$${extra} MXN`;
+    total.textContent = moneda !== "MXN" && extra
+        ? `$${precio} ${moneda} + $${extra} MXN`
+        : `$${precio + extra} ${moneda}`;
+}
+
+async function cargarPrecios() {
+    try {
+        const respuesta = await fetch("ad-log/paquetes_publicos.php");
+        const paquetes = await respuesta.json();
+
+        paquetes.forEach((p) => {
+            const clave = claves[p.id];
+            if (!clave) return;
+
+            precios[clave] = Number(p.precio);
+            nombres[clave] = p.nombre;
+            monedas[clave] = p.moneda;
+
+            const opcion = campoPaquete.querySelector(`option[value="${clave}"]`);
+            opcion.textContent = `${p.nombre} - $${p.precio} ${p.moneda}`;
+        });
+
+        actualizarResumen();
+    } catch (error) {
+        console.error(error);
+    }
 }
 
 campoPaquete.addEventListener("change", actualizarResumen);
 fotosExtra.addEventListener("change", actualizarResumen);
 
 actualizarResumen();
+cargarPrecios();
 
 formulario.addEventListener("submit", async function(evento) {
 
