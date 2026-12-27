@@ -89,10 +89,11 @@ if ($accion === "eliminar" && $post) {
     responder(["ok" => true]);
 }
 
-$base = [];
-foreach ([1, 2, 3] as $i) {
-    $base[] = ["id" => $i, "nombre" => "Paquete $i", "precio" => 0, "moneda" => "MXN", "descripcion" => "Descripción del paquete"];
-}
+$base = [
+    ["id" => 1, "nombre" => "Básico", "precio" => 150, "moneda" => "MXN", "descripcion" => "1 hora de sesión\n20 fotografías editadas\nGalería digital privada\n1 cambio de vestuario"],
+    ["id" => 2, "nombre" => "Estándar", "precio" => 250, "moneda" => "MXN", "descripcion" => "2 horas de sesión\n40 fotografías editadas\nGalería digital privada\n2 cambios de vestuario\nAsesoría de ubicación"],
+    ["id" => 3, "nombre" => "Premium", "precio" => 450, "moneda" => "MXN", "descripcion" => "4 horas de sesión\n80 fotografías editadas\nGalería digital privada\nCambios de vestuario\nÁlbum fotográfico\nAsesoría de ubicación"],
+];
 
 if ($accion === "paquetes") responder(["paquetes" => leer("paquetes", $base)]);
 
