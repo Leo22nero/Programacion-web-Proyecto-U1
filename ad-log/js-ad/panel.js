@@ -116,7 +116,7 @@ async function cargarPortadas() {
         const boton = el("button", "Cambiar", "btn");
         boton.onclick = () => {
             portada = p.nombre;
-            $("coverFileInput").click();
+            abrirGaleria();
         };
         card.append(el("h3", p.nombre), img, boton);
         return card;
@@ -160,15 +160,53 @@ $("packageForm").onsubmit = async (e) => {
     $("packageModal").hidden = true;
     aviso("Paquete guardado.");
 };
-$("coverFileInput").onchange = async (e) => {
-    if (!e.target.files[0]) return;
+const galeria = el("div", "", "modal no-print");
+const fondo = el("div", "", "modal-backdrop");
+const caja = el("div", "", "modal-box modal-wide");
+const miniaturas = el("div", "", "galeria");
+const acciones = el("div", "", "modal-actions");
+const cancelar = el("button", "Cancelar", "btn");
+const subir = el("button", "Subir nueva", "btn");
+cancelar.type = subir.type = "button";
+galeria.hidden = true;
+acciones.append(cancelar, subir);
+caja.append(el("h3", "Elegir imagen"), miniaturas, acciones);
+galeria.append(fondo, caja);
+document.body.append(galeria);
+fondo.onclick = cancelar.onclick = () => { galeria.hidden = true; };
+subir.onclick = () => $("coverFileInput").click();
+
+async function abrirGaleria() {
+    const { imagenes } = await api("galeria");
+    miniaturas.replaceChildren(...imagenes.map((ruta) => {
+        const boton = el("button", "", "miniatura");
+        const img = el("img");
+        boton.type = "button";
+        img.src = "../" + ruta.split("/").map(encodeURIComponent).join("/");
+        img.alt = ruta.split("/").pop();
+        img.loading = "lazy";
+        boton.append(img);
+        boton.onclick = () => cambiarPortada("existente", ruta);
+        return boton;
+    }));
+    galeria.hidden = false;
+}
+
+async function cambiarPortada(campo, valor) {
     const datos = new FormData();
     datos.append("nombre", portada);
-    datos.append("foto", e.target.files[0]);
-    e.target.value = "";
+    datos.append(campo, valor);
     await api("portada", datos);
+    galeria.hidden = true;
     aviso("Portada cambiada.");
     cargarPortadas();
+}
+
+$("coverFileInput").onchange = (e) => {
+    const archivo = e.target.files[0];
+    if (!archivo) return;
+    cambiarPortada("foto", archivo);
+    e.target.value = "";
 };
 
 cargarCorreos();

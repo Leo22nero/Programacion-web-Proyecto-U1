@@ -8,7 +8,14 @@ return [
     "correo" => $mail->Username,
     "clave" => $mail->Password,
     "portadas" => [
-        "Inicio" => "img/principal/portada1.jpg",
-        "Bodas" => "img/principal/portada2.jpg",
+        "Inicio 1" => "img/principal/imagen1.webp",
+        "Inicio 2" => "img/principal/imagen2.jpeg",
+        "Inicio 3" => "img/principal/imagen3.jpeg",
+        "Bodas" => "img/principal/pareja-boda.webp",
+        "Bodas (celular)" => "img/principal/bodas-respo.jpg",
+        "XV años" => "img/portafolios/foto-xv-portada.webp",
+        "Portafolio bodas" => "img/portafolios/portafolio-imagen2.webp",
+        "Eventos especiales" => "img/portafolios/portafolio-imagen1.png",
+        "Sesiones" => "img/portafolios/portafolio-imagen3.jpeg",
     ],
 ];

@@ -133,8 +133,25 @@ if ($accion === "portada" && $post) {
     }
     $tipos = ["jpg" => "image/jpeg", "jpeg" => "image/jpeg", "png" => "image/png", "webp" => "image/webp"];
     $esperado = $tipos[strtolower(pathinfo($ruta, PATHINFO_EXTENSION))] ?? "";
-    if (mime_content_type($foto["tmp_name"]) !== $esperado) responder(["error" => "La imagen debe tener el mismo formato que la actual."], 400);
-    if (!move_uploaded_file($foto["tmp_name"], __DIR__ . "/../" . $ruta)) responder(["error" => "No se pudo subir."], 500);
+    $recibido = mime_content_type($foto["tmp_name"]);
+    if (!in_array($recibido, $tipos, true)) responder(["error" => "Usa una imagen JPG, PNG o WEBP."], 400);
+    $destino = __DIR__ . "/../" . $ruta;
+    if ($recibido === $esperado) {
+        $listo = move_uploaded_file($foto["tmp_name"], $destino);
+    } else {
+        if (!function_exists("imagecreatefromstring")) responder(["error" => "Activa la extensión GD de PHP."], 500);
+        $imagen = imagecreatefromstring(file_get_contents($foto["tmp_name"]));
+        if (!$imagen) responder(["error" => "No se pudo leer la imagen."], 400);
+        if ($recibido === "image/jpeg" && function_exists("exif_read_data")) {
+            $giro = [3 => 180, 6 => -90, 8 => 90][@exif_read_data($foto["tmp_name"])["Orientation"] ?? 0] ?? 0;
+            if ($giro) $imagen = imagerotate($imagen, $giro, 0);
+        }
+        imagepalettetotruecolor($imagen);
+        imagesavealpha($imagen, true);
+        $guardar = ["image/jpeg" => "imagejpeg", "image/png" => "imagepng", "image/webp" => "imagewebp"][$esperado] ?? null;
+        $listo = $guardar && $guardar($imagen, $destino);
+    }
+    if (!$listo) responder(["error" => "No se pudo subir."], 500);
     responder(["ok" => true]);
 }
 
