@@ -4,6 +4,8 @@ require_once __DIR__ . "/includes/auth.php";
 $config = require __DIR__ . "/includes/config_panel.php";
 $token = $_SESSION["csrf_token"] ?? "";
 session_write_close();
+$datosDir = dirname(__DIR__, 2) . "/datos_immersive";
+if (!is_dir($datosDir)) mkdir($datosDir, 0755, true);
 
 function responder(array $datos, int $codigo = 200): void {
     http_response_code($codigo);
@@ -13,7 +15,7 @@ function responder(array $datos, int $codigo = 200): void {
 }
 
 function leer(string $nombre, array $base): array {
-    $ruta = __DIR__ . "/data/$nombre.json";
+    $ruta = $GLOBALS["datosDir"] . "/$nombre.json";
     return is_file($ruta) ? (json_decode(file_get_contents($ruta), true) ?: $base) : $base;
 }
 
@@ -82,7 +84,7 @@ if ($accion === "correos") {
 if ($accion === "eliminar" && $post) {
     $ocultos = leer("ocultos", []);
     $ocultos[] = (int) ($_POST["uid"] ?? 0);
-    $ruta = __DIR__ . "/data/ocultos.json";
+    $ruta = $datosDir . "/ocultos.json";
     if (file_put_contents($ruta, json_encode(array_values(array_unique($ocultos))), LOCK_EX) === false) {
         responder(["error" => "No se pudo ocultar el correo."], 500);
     }
@@ -108,7 +110,7 @@ if ($accion === "guardar" && $post) {
         }
     }
     unset($p);
-    if (file_put_contents(__DIR__ . "/data/paquetes.json", json_encode($paquetes, JSON_UNESCAPED_UNICODE), LOCK_EX) === false) {
+    if (file_put_contents($datosDir . "/paquetes.json", json_encode($paquetes, JSON_UNESCAPED_UNICODE), LOCK_EX) === false) {
         responder(["error" => "No se pudo guardar."], 500);
     }
     responder(["paquetes" => $paquetes]);
@@ -125,25 +127,57 @@ if ($accion === "portadas") {
     responder(["portadas" => $lista]);
 }
 
+$raiz = __DIR__ . "/../";
+$tipos = ["jpg" => "image/jpeg", "jpeg" => "image/jpeg", "png" => "image/png", "webp" => "image/webp"];
+
+function galeria(string $raiz, array $tipos): array {
+    $lista = [];
+    $archivos = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($raiz . "img", FilesystemIterator::SKIP_DOTS));
+    foreach ($archivos as $a) {
+        if (!isset($tipos[strtolower($a->getExtension())]) || preg_match('/logo|flecha|casa|oliver/i', $a->getFilename())) continue;
+        $lista[md5_file($a->getPathname())] = str_replace("\\", "/", substr($a->getPathname(), strlen($raiz)));
+    }
+    natcasesort($lista);
+    return array_values($lista);
+}
+
+function conservar(string $archivo, string $raiz, string $ext): string {
+    $carpeta = $raiz . "img/galeria";
+    if (!is_dir($carpeta) && !mkdir($carpeta, 0755, true)) responder(["error" => "No se pudo crear img/galeria."], 500);
+    $ruta = "img/galeria/" . md5_file($archivo) . ".$ext";
+    if (!is_file($raiz . $ruta) && !copy($archivo, $raiz . $ruta)) responder(["error" => "No se pudo guardar la imagen."], 500);
+    return $ruta;
+}
+
+if ($accion === "galeria") responder(["imagenes" => galeria($raiz, $tipos)]);
+
 if ($accion === "portada" && $post) {
     $ruta = $config["portadas"][$_POST["nombre"] ?? ""] ?? null;
+    if (!$ruta) responder(["error" => "Portada no válida."], 400);
     $foto = $_FILES["foto"] ?? null;
-    if (!$ruta || !$foto || $foto["error"] !== UPLOAD_ERR_OK || $foto["size"] > 5 * 1024 * 1024) {
-        responder(["error" => "Elige una imagen de menos de 5 MB."], 400);
+    if ($foto) {
+        if ($foto["error"] !== UPLOAD_ERR_OK || $foto["size"] > 5 * 1024 * 1024) responder(["error" => "Elige una imagen de menos de 5 MB."], 400);
+        $ext = array_search(mime_content_type($foto["tmp_name"]), $tipos, true);
+        if (!$ext) responder(["error" => "Usa una imagen JPG, PNG o WEBP."], 400);
+        $origen = $raiz . conservar($foto["tmp_name"], $raiz, $ext);
+    } else {
+        $elegida = $_POST["existente"] ?? "";
+        if (!in_array($elegida, galeria($raiz, $tipos), true)) responder(["error" => "Imagen no válida."], 400);
+        $origen = $raiz . $elegida;
     }
-    $tipos = ["jpg" => "image/jpeg", "jpeg" => "image/jpeg", "png" => "image/png", "webp" => "image/webp"];
-    $esperado = $tipos[strtolower(pathinfo($ruta, PATHINFO_EXTENSION))] ?? "";
-    $recibido = mime_content_type($foto["tmp_name"]);
-    if (!in_array($recibido, $tipos, true)) responder(["error" => "Usa una imagen JPG, PNG o WEBP."], 400);
-    $destino = __DIR__ . "/../" . $ruta;
+    $destino = $raiz . $ruta;
+    $extDestino = strtolower(pathinfo($ruta, PATHINFO_EXTENSION));
+    if (is_file($destino)) conservar($destino, $raiz, $extDestino);
+    $recibido = mime_content_type($origen);
+    $esperado = $tipos[$extDestino] ?? "";
     if ($recibido === $esperado) {
-        $listo = move_uploaded_file($foto["tmp_name"], $destino);
+        $listo = realpath($origen) === realpath($destino) || copy($origen, $destino);
     } else {
         if (!function_exists("imagecreatefromstring")) responder(["error" => "Activa la extensión GD de PHP."], 500);
-        $imagen = imagecreatefromstring(file_get_contents($foto["tmp_name"]));
+        $imagen = imagecreatefromstring(file_get_contents($origen));
         if (!$imagen) responder(["error" => "No se pudo leer la imagen."], 400);
         if ($recibido === "image/jpeg" && function_exists("exif_read_data")) {
-            $giro = [3 => 180, 6 => -90, 8 => 90][@exif_read_data($foto["tmp_name"])["Orientation"] ?? 0] ?? 0;
+            $giro = [3 => 180, 6 => -90, 8 => 90][@exif_read_data($origen)["Orientation"] ?? 0] ?? 0;
             if ($giro) $imagen = imagerotate($imagen, $giro, 0);
         }
         imagepalettetotruecolor($imagen);
@@ -151,7 +185,7 @@ if ($accion === "portada" && $post) {
         $guardar = ["image/jpeg" => "imagejpeg", "image/png" => "imagepng", "image/webp" => "imagewebp"][$esperado] ?? null;
         $listo = $guardar && $guardar($imagen, $destino);
     }
-    if (!$listo) responder(["error" => "No se pudo subir."], 500);
+    if (!$listo) responder(["error" => "No se pudo cambiar la portada."], 500);
     responder(["ok" => true]);
 }
 

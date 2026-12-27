@@ -4,7 +4,9 @@ $hoy = date("Y-m-d");
 
 if (($_COOKIE["visita"] ?? "") !== $hoy) {
     setcookie("visita", $hoy, ["expires" => strtotime("tomorrow"), "path" => "/", "httponly" => true, "samesite" => "Lax"]);
-    $f = fopen(__DIR__ . "/data/visitas.json", "c+");
+    $carpeta = dirname(__DIR__, 2) . "/datos_immersive";
+    if (!is_dir($carpeta)) mkdir($carpeta, 0755, true);
+    $f = fopen("$carpeta/visitas.json", "c+");
     if ($f && flock($f, LOCK_EX)) {
         $dias = json_decode(stream_get_contents($f), true) ?: [];
         $dias[$hoy] = ($dias[$hoy] ?? 0) + 1;

@@ -44,7 +44,7 @@ $nombres = ['Basico' => 'Básico', 'Estandar' => 'Estándar', 'Premium' => 'Prem
 $monedas = ['Basico' => 'MXN', 'Estandar' => 'MXN', 'Premium' => 'MXN'];
 $claves = [1 => 'Basico', 2 => 'Estandar', 3 => 'Premium'];
 
-$ruta = __DIR__ . '/../ad-log/data/paquetes.json';
+$ruta = dirname(__DIR__, 2) . '/datos_immersive/paquetes.json';
 $guardados = is_file($ruta) ? json_decode(file_get_contents($ruta), true) : [];
 
 foreach ($guardados ?: [] as $p) {
