@@ -1,4 +1,4 @@
-fetch("ad-log/paquetes_publicos.php")
+fetch("/estudio/paquetes_publicos.php")
     .then((respuesta) => respuesta.json())
     .then((paquetes) => {
         paquetes.forEach((p) => {

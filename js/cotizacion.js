@@ -36,7 +36,7 @@ function actualizarResumen() {
 
 async function cargarPrecios() {
     try {
-        const respuesta = await fetch("ad-log/paquetes_publicos.php");
+        const respuesta = await fetch("/estudio/paquetes_publicos.php");
         const paquetes = await respuesta.json();
 
         paquetes.forEach((p) => {

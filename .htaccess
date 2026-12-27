@@ -1,0 +1,44 @@
+Options -Indexes
+RewriteEngine On
+RewriteBase /
+
+RewriteCond %{THE_REQUEST} \s/+ad-log(/|\s|\?) [NC]
+RewriteRule ^ - [R=404,L]
+
+RewriteRule ^(ad-log|estudio)/(includes|data)/ - [F,L]
+
+RewriteCond %{THE_REQUEST} \s/+index\.html[\s?]
+RewriteRule ^ / [R=301,L]
+RewriteCond %{THE_REQUEST} \s/+Sobre_N\.html[\s?]
+RewriteRule ^ /nosotros [R=301,L]
+RewriteCond %{THE_REQUEST} \s/+Contactanos\.html[\s?]
+RewriteRule ^ /contacto [R=301,L]
+RewriteCond %{THE_REQUEST} \s/+Paquetes\.html[\s?]
+RewriteRule ^ /cotizaciones [R=301,L]
+RewriteCond %{THE_REQUEST} \s/+Cotizacion2\.html[\s?]
+RewriteRule ^ /reservar [R=301,L]
+RewriteCond %{THE_REQUEST} \s/+Portafolios\.html[\s?]
+RewriteRule ^ /portafolios [R=301,L]
+
+RewriteCond %{REQUEST_METHOD} =GET
+RewriteCond %{THE_REQUEST} \s/+estudio/index\.php[\s?]
+RewriteRule ^ /estudio/acceso [R=302,L]
+RewriteCond %{REQUEST_METHOD} =GET
+RewriteCond %{THE_REQUEST} \s/+estudio/panel\.php[\s?]
+RewriteRule ^ /estudio/panel [R=302,L]
+
+RewriteRule ^nosotros$ Sobre_N.html [L]
+RewriteRule ^contacto$ Contactanos.html [L]
+RewriteRule ^cotizaciones$ Paquetes.html [L]
+RewriteRule ^reservar$ Cotizacion2.html [L]
+RewriteRule ^portafolios$ Portafolios.html [L]
+RewriteRule ^portafolio-xv$ portafolios_completos/XV.html [L]
+RewriteRule ^portafolio-bodas$ portafolios_completos/Bodas.html [L]
+RewriteRule ^portafolio-eventos$ portafolios_completos/Eventos.html [L]
+RewriteRule ^portafolio-sesiones$ portafolios_completos/Sesiones.html [L]
+RewriteRule ^enviar-cotizacion$ php/enviar_reservacion.php [L]
+
+RewriteRule ^estudio/?$ ad-log/index.php [L]
+RewriteRule ^estudio/acceso$ ad-log/index.php [L]
+RewriteRule ^estudio/panel$ ad-log/panel.php [L]
+RewriteRule ^estudio/(.+)$ ad-log/$1 [L]
